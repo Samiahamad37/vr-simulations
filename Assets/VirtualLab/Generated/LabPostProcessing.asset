@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-8277944879683520118
+--- !u!114 &-5704448947235837249
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -40,7 +40,7 @@ MonoBehaviour:
   maxNits:
     m_OverrideState: 1
     m_Value: 1000
---- !u!114 &-1790817454961265665
+--- !u!114 &-2067892441586971181
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -68,7 +68,7 @@ MonoBehaviour:
   rounded:
     m_OverrideState: 1
     m_Value: 0
---- !u!114 &-1256950191137758586
+--- !u!114 &-1569611056659947076
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -131,11 +131,11 @@ MonoBehaviour:
   m_Name: LabPostProcessing
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -8277944879683520118}
-  - {fileID: -1256950191137758586}
-  - {fileID: 644092938249117417}
-  - {fileID: -1790817454961265665}
---- !u!114 &644092938249117417
+  - {fileID: -5704448947235837249}
+  - {fileID: -1569611056659947076}
+  - {fileID: 5963679434075650381}
+  - {fileID: -2067892441586971181}
+--- !u!114 &5963679434075650381
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

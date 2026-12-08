@@ -3,7 +3,7 @@ VIRTUAL SCIENCE LAB (Unity 6, URP)
 Open Assets/VirtualLab/Scenes/LabEnvironment.unity and press Play. To regenerate
 the environment, use Tools > Virtual Lab > Build Lab Environment.
 
-Views (buttons at the top): Whole lab, Student bench, Teacher's bench, Sink & shelves, Fume hood.
+View (button at the top): Chemistry.
 Hold the right mouse button and drag to look around. Scroll to zoom.
 
 The lab: terrazzo floor, painted walls, ceiling tiles with light panels, three windows with daylight,
