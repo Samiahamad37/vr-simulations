@@ -13,7 +13,7 @@
 4. Place the white cross tile under the reaction beaker. Drag reagent bottles onto a measuring cylinder, then drag the cylinder onto the beaker to transfer each measured dose. Add sodium thiosulphate and water first.
 5. To vary the dose, drag the pipette onto a filled cylinder to remove 1 mL at a time. Drag the beaker into the water bath to warm it, then drag the thermometer onto the beaker to read its temperature in °C. Return the beaker over the cross and add hydrochloric acid to start the timer.
 
-The bench includes flasks, beakers, pipette and filler, thermometer, stopwatch, balance, spatula, water bath, test tubes and rack, cross tile, safety goggles, and a laboratory coat. Click an apparatus to see its name, purpose, and how it is used. Press **R** to reset the apparatus and mixture, **C** to copy completed trial results, or **Esc** to return to the lab.
+The bench includes flasks, beakers, pipette and filler, thermometer, stopwatch, balance, spatula, water bath, test tubes and rack, cross tile, and safety goggles. Click an apparatus to see its name, purpose, and how it is used. Press **R** to reset the apparatus and mixture, **C** to copy completed trial results, or **Esc** to return to the lab.
 
 The scene must be rebuilt after changing the scripts; older saved scenes may not contain the clickable apparatus components. If the **Whole lab / Boards / Chemistry / Fume hood** view buttons are visible, you are in **LabEnvironment**, not the practical. Stop Play Mode and run the scene builder again; it will open the correct scene. Check the Console if the builder reports an error.
 

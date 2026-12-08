@@ -154,7 +154,8 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
             string[] oldProps =
             {
                 "Reagent 0", "Reagent 1", "Reagent 2", "Reagent 3", "Reagent 4",
-                "Beaker", "Conical Flask", "Test Tube Rack", "Bunsen Burner"
+                "Beaker", "Conical Flask", "Test Tube Rack", "Bunsen Burner",
+                "Laboratory Coat and Hanger"
             };
 
             foreach (string name in oldProps)
@@ -202,7 +203,6 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
             BuildSpatula(bench, new Vector3(-0.52f, top, -0.02f));
             BuildStirringRod(bench, new Vector3(-0.35f, top + 0.006f, 0.02f));
             BuildSafetyGoggles(bench, new Vector3(0.0f, top, -0.02f));
-            BuildLabCoat(bench, new Vector3(1.0f, top, -0.03f));
             return beaker;
         }
 
@@ -617,39 +617,6 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
                 new Vector3(0.1f, 0.02f, 0.045f), 0.003f, "Black Plastic");
             AddItem(goggles, ChemicalKineticsEquipment.SafetyGoggles, new Vector3(0f, 0.025f, 0f),
                 new Vector3(0.22f, 0.06f, 0.08f));
-        }
-
-        static void BuildLabCoat(Transform bench, Vector3 position)
-        {
-            var coat = Group("Laboratory Coat and Hanger", bench, position);
-            Part(PrimitiveType.Capsule, "Coat Torso", coat, new Vector3(0f, 0.15f, 0f),
-                new Vector3(0.075f, 0.12f, 0.035f), "Label Paper");
-            Rod("Coat Left Sleeve", coat, new Vector3(-0.05f, 0.22f, 0f),
-                new Vector3(-0.13f, 0.07f, 0f), 0.022f, "Label Paper");
-            Rod("Coat Right Sleeve", coat, new Vector3(0.05f, 0.22f, 0f),
-                new Vector3(0.13f, 0.07f, 0f), 0.022f, "Label Paper");
-            Part(PrimitiveType.Cube, "Coat Left Lapel", coat, new Vector3(-0.018f, 0.255f, -0.034f),
-                new Vector3(0.026f, 0.06f, 0.006f), "White Metal").transform.localRotation =
-                Quaternion.Euler(0f, 0f, -18f);
-            Part(PrimitiveType.Cube, "Coat Right Lapel", coat, new Vector3(0.018f, 0.255f, -0.034f),
-                new Vector3(0.026f, 0.06f, 0.006f), "White Metal").transform.localRotation =
-                Quaternion.Euler(0f, 0f, 18f);
-            Part(PrimitiveType.Cube, "Coat Breast Pocket", coat, new Vector3(-0.035f, 0.195f, -0.034f),
-                new Vector3(0.035f, 0.03f, 0.006f), "White Metal");
-            Part(PrimitiveType.Cube, "Coat Lower Pocket Left", coat, new Vector3(-0.04f, 0.11f, -0.034f),
-                new Vector3(0.045f, 0.035f, 0.006f), "White Metal");
-            Part(PrimitiveType.Cube, "Coat Lower Pocket Right", coat, new Vector3(0.04f, 0.11f, -0.034f),
-                new Vector3(0.045f, 0.035f, 0.006f), "White Metal");
-            for (int button = 0; button < 3; button++)
-                Part(PrimitiveType.Sphere, $"Coat Button {button + 1}", coat,
-                    new Vector3(0f, 0.12f + button * 0.045f, -0.037f),
-                    Vector3.one * 0.008f, "Brushed Steel");
-            Part(PrimitiveType.Cube, "Coat Hanger", coat, new Vector3(0f, 0.29f, 0f),
-                new Vector3(0.22f, 0.008f, 0.012f), "Brushed Steel");
-            Rod("Coat Hanger Hook", coat, new Vector3(0f, 0.29f, 0f),
-                new Vector3(0f, 0.32f, 0f), 0.004f, "Brushed Steel");
-            AddItem(coat, ChemicalKineticsEquipment.LabCoat, new Vector3(0f, 0.16f, 0f),
-                new Vector3(0.3f, 0.34f, 0.08f));
         }
 
         static void ConfigureExperimentCamera(Transform beaker)
