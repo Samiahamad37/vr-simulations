@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -12,7 +13,6 @@ namespace Adilisha.Sim.ChemicalKinetics
         {
             None,
             Thiosulphate,
-            Water,
             Acid
         }
 
@@ -20,7 +20,6 @@ namespace Adilisha.Sim.ChemicalKinetics
         {
             public int number;
             public float thiosulphate;
-            public float water;
             public float acid;
             public float temperature;
             public float concentration;
@@ -34,6 +33,8 @@ namespace Adilisha.Sim.ChemicalKinetics
         readonly List<Trial> trials = new List<Trial>();
         readonly List<ChemicalKineticsItem> items = new List<ChemicalKineticsItem>();
         ChemicalKineticsItem crossTile;
+        ChemicalKineticsItem sodiumSolution;
+        ChemicalKineticsItem acidSolution;
         ChemicalKineticsItem dragging;
         ChemicalKineticsItem selectedItem;
         Collider draggingCollider;
@@ -43,17 +44,22 @@ namespace Adilisha.Sim.ChemicalKinetics
         Reagent measuredReagent;
         float measuredVolumeMl;
         string selectedDescription = "Click an apparatus to see what it is for and how it is used.";
-        string status = "Place the cross tile under the beaker, then measure each reagent.";
+        string status = "Measure 50 mL sodium thiosulphate and 5 mL dilute acid into separate containers.";
         string lastResult = string.Empty;
         GUIStyle hintStyle;
         GUIStyle statusStyle;
         GUIStyle apparatusNameStyle;
         GUIStyle apparatusDescriptionStyle;
+        TextMesh bathTemperatureLabel;
+        float bathTemperatureC = 30f;
+        bool hasSwirled;
 
         void Start()
         {
             if (beaker != null) beaker.CrossDisappeared += RecordTrial;
             if (experimentCamera != null) experimentCamera.rect = new Rect(0f, 0f, 1f, 1f);
+            bathTemperatureLabel = GameObject.Find("Bath Temperature")?.GetComponent<TextMesh>();
+            UpdateBathTemperatureLabel();
 
             items.AddRange(FindObjectsByType<ChemicalKineticsItem>(FindObjectsSortMode.None));
             foreach (var item in items)
@@ -61,6 +67,8 @@ namespace Adilisha.Sim.ChemicalKinetics
                 item.startPosition = item.transform.position;
                 item.startRotation = item.transform.rotation;
                 if (item.equipment == ChemicalKineticsEquipment.CrossTile) crossTile = item;
+                if (item.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker) sodiumSolution = item;
+                if (item.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker) acidSolution = item;
             }
 
             if (items.Count == 0)
@@ -78,6 +86,8 @@ namespace Adilisha.Sim.ChemicalKinetics
 
         void Update()
         {
+            UpdateSolutionHeating();
+
             if (timerDisplay != null && beaker != null)
             {
                 int minutes = Mathf.FloorToInt(beaker.Elapsed / 60f);
@@ -102,6 +112,7 @@ namespace Adilisha.Sim.ChemicalKinetics
 
         void BeginDrag(Vector2 pointer)
         {
+            if (IsHudPointer(pointer)) return;
             dragging = FindItemAt(pointer);
             if (dragging == null) return;
 
@@ -109,6 +120,21 @@ namespace Adilisha.Sim.ChemicalKinetics
             dragStartPointer = pointer;
             dragMovementStarted = false;
             dragPlane = new Plane(Vector3.up, dragging.transform.position);
+        }
+
+        bool IsHudPointer(Vector2 screenPointer)
+        {
+            var guiPointer = new Vector2(screenPointer.x, Screen.height - screenPointer.y);
+            return new Rect(0f, 0f, Mathf.Min(900f, Screen.width), 32f).Contains(guiPointer) ||
+                new Rect(12f, 38f, Mathf.Min(620f, Screen.width - 24f), 118f).Contains(guiPointer) ||
+                new Rect(12f, 160f, Mathf.Min(1050f, Screen.width - 24f), 42f).Contains(guiPointer) ||
+                new Rect(12f, 205f, 420f, 72f).Contains(guiPointer);
+        }
+
+        void UpdateBathTemperatureLabel()
+        {
+            if (bathTemperatureLabel != null)
+                bathTemperatureLabel.text = $"{bathTemperatureC:0}°C";
         }
 
         ChemicalKineticsItem FindItemAt(Vector2 pointer)
@@ -140,6 +166,9 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 if ((pointer - dragStartPointer).sqrMagnitude < 36f) return;
                 dragMovementStarted = true;
+                if (dragging.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                    dragging.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker)
+                    dragging.isHeating = false;
                 draggingCollider = dragging.GetComponent<Collider>();
                 if (draggingCollider != null) draggingCollider.enabled = false;
             }
@@ -173,7 +202,10 @@ namespace Adilisha.Sim.ChemicalKinetics
             dragMovementStarted = false;
 
             var target = FindDropTarget(pointer, source);
-            if (target == null || source == target) return;
+            if (target == null || source == target)
+            {
+                return;
+            }
             HandleDrop(source, target);
             if (source.equipment == ChemicalKineticsEquipment.ThiosulphateBottle ||
                 source.equipment == ChemicalKineticsEquipment.AcidBottle ||
@@ -185,6 +217,14 @@ namespace Adilisha.Sim.ChemicalKinetics
                 source.transform.rotation = source.startRotation;
             }
             else if (source.equipment == ChemicalKineticsEquipment.MeasuringCylinder &&
+                     (target.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                      target.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker))
+            {
+                source.transform.position = source.startPosition;
+                source.transform.rotation = source.startRotation;
+            }
+            else if ((source.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                      source.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker) &&
                      target.equipment == ChemicalKineticsEquipment.ReactionBeaker)
             {
                 source.transform.position = source.startPosition;
@@ -209,7 +249,7 @@ namespace Adilisha.Sim.ChemicalKinetics
         {
             if (beaker == null)
             {
-                status = "The reaction beaker is not assigned. Rebuild the Chemical Kinetics scene.";
+                status = "The reaction flask is not assigned. Rebuild the Chemical Kinetics scene.";
                 return;
             }
 
@@ -231,25 +271,18 @@ namespace Adilisha.Sim.ChemicalKinetics
                 measuredVolumeMl = dose;
                 target.measuredVolumeMl = dose;
                 target.SetLiquidHeight(dose, target.maxVolumeMl);
-                status = $"Measured {dose:0} mL. Drag the measuring cylinder to the reaction beaker.";
-                return;
-            }
-
-            if (source.equipment == ChemicalKineticsEquipment.Pipette &&
-                target.equipment == ChemicalKineticsEquipment.MeasuringCylinder &&
-                measuredReagent != Reagent.None && measuredVolumeMl > 0f)
-            {
-                measuredVolumeMl = Mathf.Max(0f, measuredVolumeMl - 1f);
-                target.measuredVolumeMl = measuredVolumeMl;
-                target.SetLiquidHeight(measuredVolumeMl, target.maxVolumeMl);
-                status = $"Adjusted the measured dose to {measuredVolumeMl:0} mL.";
+                string destination = reagent == Reagent.Thiosulphate
+                    ? "the sodium thiosulphate beaker"
+                    : "the separate acid beaker";
+                status = $"Measured {dose:0} mL. Pour it into {destination}.";
                 return;
             }
 
             if (source.equipment == ChemicalKineticsEquipment.MeasuringCylinder &&
-                target.equipment == ChemicalKineticsEquipment.ReactionBeaker)
+                (target.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                 target.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker))
             {
-                PourMeasuredDose(source);
+                PourMeasuredDose(source, target);
                 return;
             }
 
@@ -265,30 +298,44 @@ namespace Adilisha.Sim.ChemicalKinetics
                 target.equipment == ChemicalKineticsEquipment.CrossTile)
             {
                 source.transform.position = target.transform.position;
-                status = "Beaker placed over the cross tile.";
+                status = "Reaction flask placed over the cross.";
                 return;
             }
 
-            if (source.equipment == ChemicalKineticsEquipment.ReactionBeaker &&
+            if ((source.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                 source.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker) &&
                 target.equipment == ChemicalKineticsEquipment.WaterBath)
             {
-                beaker.temperatureC = 40f;
-                source.transform.position = target.transform.position + Vector3.up * 0.09f;
-                status = "Water bath set the reaction mixture to 40 °C. Move the beaker back over the cross.";
+                HeatSolution(source, target);
                 return;
             }
 
             if (source.equipment == ChemicalKineticsEquipment.Thermometer &&
-                target.equipment == ChemicalKineticsEquipment.ReactionBeaker)
+                (target.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
+                 target.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker))
             {
-                status = $"Thermometer reading: {beaker.temperatureC:0} °C.";
+                ConfirmSolutionTemperature(target);
                 return;
             }
 
-            status = "Use the measuring cylinder to transfer measured reagent into the reaction beaker.";
+            if (source.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker &&
+                target.equipment == ChemicalKineticsEquipment.ReactionBeaker)
+            {
+                TransferSodiumSolution(source);
+                return;
+            }
+
+            if (source.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker &&
+                target.equipment == ChemicalKineticsEquipment.ReactionBeaker)
+            {
+                TransferAcidSolution(source);
+                return;
+            }
+
+            status = "Measure 50 mL sodium thiosulphate and 5 mL dilute acid into separate containers.";
         }
 
-        void PourMeasuredDose(ChemicalKineticsItem cylinder)
+        void PourMeasuredDose(ChemicalKineticsItem cylinder, ChemicalKineticsItem target)
         {
             if (measuredReagent == Reagent.None || measuredVolumeMl <= 0f)
             {
@@ -296,47 +343,170 @@ namespace Adilisha.Sim.ChemicalKinetics
                 return;
             }
 
-            bool addedAcid = measuredReagent == Reagent.Acid;
-            switch (measuredReagent)
+            bool validTarget = (measuredReagent == Reagent.Thiosulphate &&
+                                target.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker) ||
+                               (measuredReagent == Reagent.Acid &&
+                                target.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker);
+            if (!validTarget)
             {
-                case Reagent.Thiosulphate:
-                    beaker.thiosulphateVolume += measuredVolumeMl;
-                    break;
-                case Reagent.Water:
-                    beaker.waterVolume += measuredVolumeMl;
-                    break;
-                case Reagent.Acid:
-                    if (beaker.thiosulphateVolume <= 0f)
-                    {
-                        status = "Add sodium thiosulphate before adding hydrochloric acid.";
-                        return;
-                    }
-                    if (crossTile == null ||
-                        (crossTile.transform.position - beaker.transform.position).sqrMagnitude > 0.04f)
-                    {
-                        status = "Position the white tile beneath the beaker before adding hydrochloric acid.";
-                        return;
-                    }
-                    beaker.acidVolume += measuredVolumeMl;
-                    break;
+                status = measuredReagent == Reagent.Thiosulphate
+                    ? "Pour sodium thiosulphate into its labelled beaker."
+                    : "Pour hydrochloric acid into its separate labelled beaker.";
+                return;
             }
 
-            beaker.UpdateLiquidLevel();
-            string added = $"{measuredVolumeMl:0} mL of {ReagentName(measuredReagent)}";
+            if (target.measuredVolumeMl > 0f)
+            {
+                status = "Use an empty solution container for each fresh trial.";
+                return;
+            }
+
+            if (measuredVolumeMl > target.maxVolumeMl)
+            {
+                status = $"This container holds only {target.maxVolumeMl:0} mL.";
+                return;
+            }
+
+            target.measuredVolumeMl = measuredVolumeMl;
+            target.temperatureC = 20f;
+            target.temperatureConfirmed = false;
+            target.SetLiquidHeight(measuredVolumeMl, target.maxVolumeMl);
+            string added = $"{measuredVolumeMl:0} mL {ReagentName(measuredReagent)}";
             measuredReagent = Reagent.None;
             measuredVolumeMl = 0f;
             cylinder.measuredVolumeMl = 0f;
             cylinder.SetLiquidHeight(0f, cylinder.maxVolumeMl);
+            status = $"Added {added}. Place this container in the water bath at {bathTemperatureC:0} °C.";
+        }
 
-            if (addedAcid)
+        void HeatSolution(ChemicalKineticsItem solution, ChemicalKineticsItem bath)
+        {
+            if (solution.measuredVolumeMl <= 0f)
             {
-                if (beaker.StartReaction())
-                    status = $"Reaction started after adding {added}. Watch the cross and stopwatch.";
+                status = "Measure the solution before heating it.";
+                return;
             }
-            else
+
+            float side = solution.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ? -0.07f : 0.07f;
+            solution.transform.position = bath.transform.position + new Vector3(side, 0.12f, 0f);
+            solution.isHeating = !Mathf.Approximately(solution.temperatureC, bathTemperatureC);
+            solution.temperatureConfirmed = false;
+            status = solution.isHeating
+                ? $"Heating toward {bathTemperatureC:0} °C. Wait, then check it with the thermometer."
+                : $"Solution is at {bathTemperatureC:0} °C. Check it with the thermometer.";
+        }
+
+        void UpdateSolutionHeating()
+        {
+            const float heatingRateCPerSecond = 8f;
+            foreach (var item in items)
             {
-                status = $"Added {added}. Measure the next solution or place the beaker in the water bath.";
+                if (item == null || !item.isHeating) continue;
+
+                item.temperatureC = Mathf.MoveTowards(item.temperatureC, bathTemperatureC,
+                    heatingRateCPerSecond * Time.deltaTime);
+                if (Mathf.Approximately(item.temperatureC, bathTemperatureC))
+                {
+                    item.isHeating = false;
+                    status = $"Solution reached {bathTemperatureC:0} °C. Check it with the thermometer.";
+                }
             }
+        }
+
+        void ConfirmSolutionTemperature(ChemicalKineticsItem solution)
+        {
+            if (solution.measuredVolumeMl <= 0f)
+            {
+                status = "Measure the solution before checking its temperature.";
+                return;
+            }
+
+            if (solution.isHeating)
+            {
+                status = $"Solution is {solution.temperatureC:0} °C and still heating toward {bathTemperatureC:0} °C.";
+                return;
+            }
+
+            if (!Mathf.Approximately(solution.temperatureC, bathTemperatureC))
+            {
+                status = $"Thermometer reading: {solution.temperatureC:0} °C. Heat it to {bathTemperatureC:0} °C first.";
+                return;
+            }
+
+            solution.temperatureConfirmed = true;
+            var otherSolution = solution == sodiumSolution ? acidSolution : sodiumSolution;
+            status = otherSolution != null && otherSolution.temperatureConfirmed &&
+                Mathf.Approximately(otherSolution.temperatureC, solution.temperatureC)
+                ? $"Both solutions confirmed at {solution.temperatureC:0} °C. Transfer the sodium solution to the reaction flask."
+                : $"Thermometer confirms {solution.temperatureC:0} °C. Check the other solution too.";
+        }
+
+        void TransferSodiumSolution(ChemicalKineticsItem solution)
+        {
+            if (solution.measuredVolumeMl <= 0f || !solution.temperatureConfirmed ||
+                !Mathf.Approximately(solution.temperatureC, bathTemperatureC))
+            {
+                status = "Heat the sodium thiosulphate and confirm its temperature with the thermometer first.";
+                return;
+            }
+
+            if (!IsCrossUnderFlask())
+            {
+                status = "Place the reaction flask directly over the black cross before adding the solution.";
+                return;
+            }
+
+            beaker.thiosulphateVolume = solution.measuredVolumeMl;
+            beaker.temperatureC = solution.temperatureC;
+            beaker.UpdateLiquidLevel();
+            solution.measuredVolumeMl = 0f;
+            solution.SetLiquidHeight(0f, solution.maxVolumeMl);
+            status = "Sodium thiosulphate transferred. Heat and confirm the separate acid solution next.";
+        }
+
+        void TransferAcidSolution(ChemicalKineticsItem solution)
+        {
+            if (beaker.thiosulphateVolume <= 0f)
+            {
+                status = "Transfer the sodium thiosulphate into the reaction flask first.";
+                return;
+            }
+
+            if (solution.measuredVolumeMl <= 0f || !solution.temperatureConfirmed ||
+                !Mathf.Approximately(solution.temperatureC, bathTemperatureC))
+            {
+                status = "Heat the acid and confirm its temperature with the thermometer first.";
+                return;
+            }
+
+            if (sodiumSolution == null || !sodiumSolution.temperatureConfirmed ||
+                !Mathf.Approximately(sodiumSolution.temperatureC, solution.temperatureC))
+            {
+                status = "Both solutions must be thermometer-confirmed at the same temperature.";
+                return;
+            }
+
+            if (!IsCrossUnderFlask())
+            {
+                status = "Place the reaction flask directly over the black cross before adding acid.";
+                return;
+            }
+
+            beaker.acidVolume = solution.measuredVolumeMl;
+            beaker.temperatureC = solution.temperatureC;
+            beaker.UpdateLiquidLevel();
+            solution.measuredVolumeMl = 0f;
+            solution.SetLiquidHeight(0f, solution.maxVolumeMl);
+            solution.temperatureConfirmed = false;
+            hasSwirled = false;
+            if (beaker.StartReaction())
+                status = "Acid added. Timer started; gently swirl the flask once now.";
+        }
+
+        bool IsCrossUnderFlask()
+        {
+            return crossTile != null &&
+                (crossTile.transform.position - beaker.transform.position).sqrMagnitude <= 0.04f;
         }
 
         static bool TryGetReagent(ChemicalKineticsEquipment equipment, out Reagent reagent, out float volume)
@@ -345,11 +515,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 case ChemicalKineticsEquipment.ThiosulphateBottle:
                     reagent = Reagent.Thiosulphate;
-                    volume = 25f;
-                    return true;
-                case ChemicalKineticsEquipment.WaterBottle:
-                    reagent = Reagent.Water;
-                    volume = 25f;
+                    volume = 50f;
                     return true;
                 case ChemicalKineticsEquipment.AcidBottle:
                     reagent = Reagent.Acid;
@@ -367,7 +533,6 @@ namespace Adilisha.Sim.ChemicalKinetics
             switch (reagent)
             {
                 case Reagent.Thiosulphate: return "sodium thiosulphate";
-                case Reagent.Water: return "water";
                 case Reagent.Acid: return "hydrochloric acid";
                 default: return "solution";
             }
@@ -379,7 +544,6 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 number = trials.Count + 1,
                 thiosulphate = beaker.thiosulphateVolume,
-                water = beaker.waterVolume,
                 acid = beaker.acidVolume,
                 temperature = beaker.temperatureC,
                 concentration = beaker.concentrationAfterDilution,
@@ -402,10 +566,11 @@ namespace Adilisha.Sim.ChemicalKinetics
                 beaker.thiosulphateVolume = 0f;
                 beaker.waterVolume = 0f;
                 beaker.acidVolume = 0f;
-                beaker.temperatureC = 25f;
+                beaker.temperatureC = 20f;
                 beaker.ResetReaction();
             }
 
+            hasSwirled = false;
             measuredReagent = Reagent.None;
             measuredVolumeMl = 0f;
             foreach (var item in items)
@@ -414,12 +579,15 @@ namespace Adilisha.Sim.ChemicalKinetics
                 item.transform.position = item.startPosition;
                 item.transform.rotation = item.startRotation;
                 item.measuredVolumeMl = 0f;
-                if (item.equipment == ChemicalKineticsEquipment.MeasuringCylinder)
+                item.temperatureC = 20f;
+                item.temperatureConfirmed = false;
+                item.isHeating = false;
+                if (item.liquidVisual != null)
                     item.SetLiquidHeight(0f, item.maxVolumeMl);
             }
 
             if (timerDisplay != null) timerDisplay.text = "00:00.0";
-            status = "Reset. Place the cross tile under the beaker, then measure the reagents.";
+            status = "Reset with fresh empty containers. Measure 50 mL sodium thiosulphate and 5 mL dilute acid.";
         }
 
         void CopyTrials()
@@ -431,10 +599,10 @@ namespace Adilisha.Sim.ChemicalKinetics
             }
 
             var table = new StringBuilder(
-                "Trial\tThiosulphate (cm3)\tWater (cm3)\tAcid (cm3)\tTemperature (C)\tConcentration (M)\tTime (s)\tRate (s-1)\n");
+                "Trial\tThiosulphate (cm3)\tAcid (cm3)\tTemperature (C)\tConcentration (M)\tTime (s)\tRate (s-1)\n");
             foreach (var trial in trials)
                 table.AppendLine(
-                    $"{trial.number}\t{trial.thiosulphate:0}\t{trial.water:0}\t{trial.acid:0}\t{trial.temperature:0}\t{trial.concentration:0.000}\t{trial.time:0.0}\t{1f / trial.time:0.0000}");
+                    $"{trial.number}\t{trial.thiosulphate:0}\t{trial.acid:0}\t{trial.temperature:0}\t{trial.concentration:0.000}\t{trial.time:0.0}\t{1f / trial.time:0.0000}");
             GUIUtility.systemCopyBuffer = table.ToString();
             status = "Trial results copied. Paste into a spreadsheet.";
         }
@@ -464,9 +632,9 @@ namespace Adilisha.Sim.ChemicalKinetics
             if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0)
             {
                 Vector2 guiPointer = currentEvent.mousePosition;
-                if (!infoPanel.Contains(guiPointer))
+                Vector2 screenPointer = new Vector2(guiPointer.x, Screen.height - guiPointer.y);
+                if (!IsHudPointer(screenPointer))
                 {
-                    Vector2 screenPointer = new Vector2(guiPointer.x, Screen.height - guiPointer.y);
                     var item = FindItemAt(screenPointer);
                     if (item != null) SelectItem(item);
                 }
@@ -488,9 +656,53 @@ namespace Adilisha.Sim.ChemicalKinetics
             GUI.Label(new Rect(12f, 164f, Mathf.Min(1050f, Screen.width - 24f), 40f),
                 $"{status}   |   Drag with left mouse  |  R reset  |  C copy  |  Esc return",
                 statusStyle);
+            GUI.Label(new Rect(12f, 210f, 130f, 26f), "Bath setpoint:", statusStyle);
+            int[] temperatures = { 30, 40, 50, 60 };
+            for (int i = 0; i < temperatures.Length; i++)
+            {
+                int temperature = temperatures[i];
+                bool selected = Mathf.Approximately(bathTemperatureC, temperature);
+                if (GUI.Toggle(new Rect(142f + i * 58f, 207f, 54f, 28f), selected,
+                        $"{temperature} °C", GUI.skin.button) && !selected)
+                {
+                    if (beaker != null && (beaker.thiosulphateVolume > 0f || beaker.IsRunning))
+                    {
+                        status = "Press R for fresh solutions before changing the bath temperature.";
+                    }
+                    else
+                    {
+                        bathTemperatureC = temperature;
+                        UpdateBathTemperatureLabel();
+                        status = $"Water bath set to {bathTemperatureC:0} °C.";
+                    }
+                }
+            }
+            if (beaker != null && beaker.IsRunning && !hasSwirled &&
+                GUI.Button(new Rect(12f, 244f, 150f, 30f), "Swirl flask once"))
+            {
+                hasSwirled = true;
+                StartCoroutine(SwirlReactionFlask());
+            }
             if (!string.IsNullOrEmpty(lastResult))
                 GUI.Label(new Rect(12f, Screen.height - 32f, Mathf.Min(900f, Screen.width - 24f), 24f),
                     lastResult, statusStyle);
+        }
+
+        IEnumerator SwirlReactionFlask()
+        {
+            Quaternion startRotation = beaker.transform.localRotation;
+            const float duration = 0.45f;
+            float elapsed = 0f;
+            status = "Gently swirling the reaction flask once.";
+            while (elapsed < duration)
+            {
+                float delta = Time.deltaTime;
+                beaker.transform.Rotate(Vector3.up, 360f * delta / duration, Space.Self);
+                elapsed += delta;
+                yield return null;
+            }
+            beaker.transform.localRotation = startRotation;
+            status = "Swirled once. Observe the cross and record the time when it disappears.";
         }
 
         static string EquipmentDescription(ChemicalKineticsEquipment equipment)
@@ -498,25 +710,29 @@ namespace Adilisha.Sim.ChemicalKinetics
             switch (equipment)
             {
                 case ChemicalKineticsEquipment.ThiosulphateBottle:
-                    return "Contains sodium thiosulphate solution; measure 25 mL for the reaction.";
+                    return "Contains sodium thiosulphate solution; measure 50 mL into its separate beaker.";
                 case ChemicalKineticsEquipment.AcidBottle:
-                    return "Contains hydrochloric acid; add 5 mL last to start the reaction and timer.";
+                    return "Contains dilute hydrochloric acid; measure 5 mL into its separate beaker.";
                 case ChemicalKineticsEquipment.WaterBottle:
-                    return "Contains distilled water; measure 25 mL to dilute the thiosulphate.";
+                    return "Distilled water wash bottle.";
                 case ChemicalKineticsEquipment.MeasuringCylinder:
-                    return "Measures liquid volume. Pour a measured solution into the reaction beaker.";
+                    return "Measure 50 mL sodium thiosulphate or 5 mL dilute hydrochloric acid.";
                 case ChemicalKineticsEquipment.ReactionBeaker:
-                    return "Holds the reacting solutions. Place it over the cross tile before adding acid.";
+                    return "Conical flask for the reaction. Keep it directly above the black cross.";
+                case ChemicalKineticsEquipment.SodiumSolutionBeaker:
+                    return "Holds 50 mL sodium thiosulphate while it is heated and temperature-checked.";
+                case ChemicalKineticsEquipment.AcidSolutionBeaker:
+                    return "Holds 5 mL dilute hydrochloric acid separately while it is heated and checked.";
                 case ChemicalKineticsEquipment.CrossTile:
-                    return "Provides the visible endpoint: time how long the cross remains visible through the mixture.";
+                    return "White paper with a black cross. Place the reaction flask directly over it.";
                 case ChemicalKineticsEquipment.WaterBath:
-                    return "Warms the reaction mixture so you can investigate the effect of temperature.";
+                    return "Heat each solution separately to the selected bath setpoint.";
                 case ChemicalKineticsEquipment.Thermometer:
-                    return "Drag it onto the reaction beaker to read the mixture temperature in °C; use this when comparing trials at different temperatures.";
+                    return "Check both solutions separately and confirm they reached the same setpoint.";
                 case ChemicalKineticsEquipment.Stopwatch:
                     return "Displays elapsed reaction time; timing begins when hydrochloric acid is added.";
                 case ChemicalKineticsEquipment.Pipette:
-                    return "Adjusts a measured cylinder dose in 1 mL steps.";
+                    return "Not used in this fixed-volume temperature procedure.";
                 case ChemicalKineticsEquipment.ConicalFlask:
                     return "Holds liquids for mixing or swirling with less risk of splashing.";
                 case ChemicalKineticsEquipment.SpareBeaker:

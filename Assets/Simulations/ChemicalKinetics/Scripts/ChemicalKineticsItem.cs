@@ -21,7 +21,9 @@ namespace Adilisha.Sim.ChemicalKinetics
         Spatula,
         TestTubeRack,
         SafetyGoggles,
-        LabCoat
+        LabCoat,
+        SodiumSolutionBeaker,
+        AcidSolutionBeaker
     }
 
     public sealed class ChemicalKineticsItem : MonoBehaviour
@@ -30,6 +32,10 @@ namespace Adilisha.Sim.ChemicalKinetics
         public string displayName;
         public float measuredVolumeMl;
         public float maxVolumeMl = 100f;
+        public float liquidMaxHeight = 0.07f;
+        public float temperatureC = 20f;
+        public bool temperatureConfirmed;
+        public bool isHeating;
         public Transform liquidVisual;
 
         [HideInInspector] public Vector3 startPosition;
@@ -41,7 +47,7 @@ namespace Adilisha.Sim.ChemicalKinetics
 
             float fraction = Mathf.Clamp01(volumeMl / maxVolumeMl);
             Vector3 scale = liquidVisual.localScale;
-            scale.y = Mathf.Max(0.001f, fraction * 0.07f);
+            scale.y = Mathf.Max(0.001f, fraction * liquidMaxHeight);
             liquidVisual.localScale = scale;
             liquidVisual.localPosition = new Vector3(
                 liquidVisual.localPosition.x, 0.008f + scale.y, liquidVisual.localPosition.z);

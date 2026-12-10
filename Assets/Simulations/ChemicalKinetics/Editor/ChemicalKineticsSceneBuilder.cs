@@ -66,9 +66,9 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
         static void ValidateInteractiveApparatus()
         {
             var items = Object.FindObjectsByType<ChemicalKineticsItem>(FindObjectsSortMode.None);
-            if (items.Length < 20)
+            if (items.Length < 18)
                 throw new System.InvalidOperationException(
-                    $"Expected 20 interactive apparatus items, but found {items.Length}. The scene was not saved.");
+                    $"Expected 18 interactive apparatus items, but found {items.Length}. The scene was not saved.");
 
             foreach (var item in items)
                 if (item.GetComponent<Collider>() == null)
@@ -168,17 +168,19 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
         static FieldReactionBeaker BuildApparatus(Transform bench)
         {
             const float top = 0.9f;
+            Vector3 crossPosition = new Vector3(-0.48f, top, -0.37f);
 
-            BuildCrossTile(bench, new Vector3(-0.48f, top, -0.37f));
-
-            var beakerRoot = Group("Reaction Beaker", bench, new Vector3(-0.2f, top, -0.37f));
+            BuildCrossTile(bench, crossPosition);
+            var beakerRoot = BuildConicalFlask(bench, "Reaction Conical Flask 250 mL", crossPosition);
             var beaker = beakerRoot.gameObject.AddComponent<FieldReactionBeaker>();
             beaker.thiosulphateVolume = 0f;
             beaker.waterVolume = 0f;
             beaker.acidVolume = 0f;
-            BuildBeakerGlass(beakerRoot, beaker);
-            AddItem(beakerRoot, ChemicalKineticsEquipment.ReactionBeaker, new Vector3(0f, 0.055f, 0f),
-                new Vector3(0.11f, 0.12f, 0.11f));
+            beaker.beakerInnerRadius = 0.032f;
+            beaker.liquid = beakerRoot.Find("Flask Solution").GetComponent<Renderer>();
+            var reactionFlaskItem = beakerRoot.GetComponent<ChemicalKineticsItem>();
+            reactionFlaskItem.equipment = ChemicalKineticsEquipment.ReactionBeaker;
+            reactionFlaskItem.displayName = "Reaction Conical Flask";
 
             BuildGraduatedCylinder(bench, "100 mL Measuring Cylinder",
                 new Vector3(0.12f, top, -0.37f), 100f);
@@ -188,16 +190,17 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
             BuildReagentBottle(bench, "Sodium Thiosulphate Bottle", new Vector3(-1.0f, top, -0.37f),
                 "0.15 M\nNa\u2082S\u2082O\u2083", "Liquid Clear", ChemicalKineticsEquipment.ThiosulphateBottle);
             BuildReagentBottle(bench, "Hydrochloric Acid Bottle", new Vector3(-0.74f, top, -0.37f),
-                "2 M\nHCl", "Liquid Orange", ChemicalKineticsEquipment.AcidBottle);
+                "Dilute\nHCl", "Liquid Clear", ChemicalKineticsEquipment.AcidBottle);
             BuildWashBottle(bench, new Vector3(-0.98f, top, 0.34f));
 
             BuildWaterBath(bench, new Vector3(0.78f, top, -0.36f));
             BuildStopwatch(bench, new Vector3(0.43f, top, -0.37f));
             BuildThermometer(bench, new Vector3(0.12f, top, -0.08f));
-            BuildConicalFlask(bench, "Conical Flask 250 mL", new Vector3(-0.65f, top, 0.34f));
-            BuildConicalFlask(bench, "Conical Flask 100 mL", new Vector3(-0.37f, top, 0.34f));
+            BuildSolutionBeaker(bench, "Sodium Thiosulphate Beaker", new Vector3(-0.65f, top, 0.34f),
+                ChemicalKineticsEquipment.SodiumSolutionBeaker, 100f, "Liquid Clear");
+            BuildSolutionBeaker(bench, "Hydrochloric Acid Beaker", new Vector3(-0.37f, top, 0.34f),
+                ChemicalKineticsEquipment.AcidSolutionBeaker, 10f, "Liquid Clear");
             BuildSpareBeaker(bench, new Vector3(-0.1f, top, 0.34f));
-            BuildPipette(bench, new Vector3(0.15f, top, 0.34f));
             BuildBalance(bench, new Vector3(0.7f, top, 0.32f));
             BuildTestTubeRack(bench, new Vector3(0.98f, top, 0.31f));
             BuildSpatula(bench, new Vector3(-0.52f, top, -0.02f));
@@ -208,9 +211,9 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
 
         static void BuildCrossTile(Transform bench, Vector3 position)
         {
-            var tile = Group("White Tile with Black Cross", bench, position);
-            Part(PrimitiveType.Cube, "White Tile", tile, new Vector3(0f, 0.003f, 0f),
-                new Vector3(0.15f, 0.006f, 0.15f), "Label Paper");
+            var tile = Group("White Paper with Black Cross", bench, position);
+            Part(PrimitiveType.Cube, "White Paper", tile, new Vector3(0f, 0.003f, 0f),
+                new Vector3(0.15f, 0.002f, 0.15f), "Label Paper");
             Part(PrimitiveType.Cube, "Cross Horizontal", tile, new Vector3(0f, 0.0065f, 0f),
                 new Vector3(0.095f, 0.002f, 0.009f), "Black Plastic");
             Part(PrimitiveType.Cube, "Cross Vertical", tile, new Vector3(0f, 0.0065f, 0f),
@@ -411,7 +414,7 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
                 new Vector3(0.12f, 0.09f, 0.05f));
         }
 
-        static void BuildConicalFlask(Transform bench, string name, Vector3 position)
+        static Transform BuildConicalFlask(Transform bench, string name, Vector3 position)
         {
             var flask = Group(name, bench, position);
             if (name.Contains("100")) flask.localScale = Vector3.one * 0.82f;
@@ -437,6 +440,44 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
                 name.Contains("250") ? "250 mL" : "100 mL", 0.001f, Color.black);
             AddItem(flask, ChemicalKineticsEquipment.ConicalFlask, new Vector3(0f, 0.1f, 0f),
                 new Vector3(0.12f, 0.22f, 0.12f));
+            return flask;
+        }
+
+        static void BuildSolutionBeaker(Transform bench, string name, Vector3 position,
+            ChemicalKineticsEquipment equipment, float capacityMl, string liquidMaterial)
+        {
+            var vessel = Group(name, bench, position);
+            if (capacityMl <= 10f) vessel.localScale = Vector3.one * 0.72f;
+            const float radius = 0.036f;
+            const float height = 0.105f;
+            Part(PrimitiveType.Cylinder, "Beaker Thick Base", vessel, new Vector3(0f, 0.004f, 0f),
+                new Vector3(radius * 2.1f, 0.006f, radius * 2.1f), "Lab Glass");
+            RevolvedShell("Open Glass Beaker Wall", vessel, Vector3.zero,
+                new[]
+                {
+                    new Vector2(radius, 0.008f),
+                    new Vector2(radius, height),
+                    new Vector2(radius + 0.002f, height + 0.001f),
+                    new Vector2(radius - 0.002f, height + 0.001f),
+                    new Vector2(radius - 0.002f, 0.009f)
+                }, 40, "Lab Glass");
+            var liquid = Part(PrimitiveType.Cylinder, "Measured Solution", vessel,
+                new Vector3(0f, 0.008f, 0f), new Vector3(radius * 1.7f, 0.001f, radius * 1.7f),
+                liquidMaterial);
+            liquid.SetActive(false);
+            for (int mark = 1; mark <= 4; mark++)
+                Part(PrimitiveType.Cube, $"Beaker Graduation {mark}", vessel,
+                    new Vector3(0.008f, 0.018f + mark * 0.019f, -radius - 0.001f),
+                    new Vector3(0.018f, 0.0012f, 0.0012f), "Black Plastic");
+
+            AddItem(vessel, equipment, new Vector3(0f, height * 0.5f, 0f),
+                new Vector3(0.085f, height + 0.02f, 0.085f));
+            var item = vessel.GetComponent<ChemicalKineticsItem>();
+            item.maxVolumeMl = capacityMl;
+            item.liquidMaxHeight = 0.035f;
+            item.liquidVisual = liquid.transform;
+            Label("Vessel Capacity", vessel, new Vector3(0f, 0.055f, -radius - 0.002f),
+                $"{capacityMl:0} mL", 0.00085f, Color.black);
         }
 
         static void BuildSpareBeaker(Transform bench, Vector3 position)
@@ -512,7 +553,7 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
             Part(PrimitiveType.Cube, "Bath Temperature Display", bath, new Vector3(0f, 0.075f, -0.137f),
                 new Vector3(0.11f, 0.04f, 0.006f), "Screen");
             Label("Bath Temperature", bath, new Vector3(0f, 0.075f, -0.141f),
-                "40°C", 0.001f, Color.black);
+                "30°C", 0.001f, Color.black);
             Part(PrimitiveType.Cylinder, "Bath Control Dial", bath, new Vector3(0.11f, 0.075f, -0.14f),
                 new Vector3(0.025f, 0.012f, 0.025f), "Black Plastic");
             Part(PrimitiveType.Cube, "Bath Brand Plate", bath, new Vector3(-0.11f, 0.075f, -0.14f),
