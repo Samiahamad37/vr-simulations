@@ -542,6 +542,7 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
                 new Vector3(0.29f, 0.012f, 0.21f), "Black Plastic");
             Part(PrimitiveType.Cube, "Bath Water Surface", bath, new Vector3(0f, 0.101f, 0f),
                 new Vector3(0.27f, 0.003f, 0.19f), "Liquid Blue");
+            ChemicalKineticsController.EnsureBathVapor(bath, Materials["Liquid Clear"]);
             Part(PrimitiveType.Cube, "Bath Rim Front", bath, new Vector3(0f, 0.11f, -0.125f),
                 new Vector3(0.34f, 0.025f, 0.012f), "White Metal");
             Part(PrimitiveType.Cube, "Bath Rim Back", bath, new Vector3(0f, 0.11f, 0.125f),

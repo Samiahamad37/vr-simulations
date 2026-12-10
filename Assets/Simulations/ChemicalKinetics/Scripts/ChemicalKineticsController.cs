@@ -60,6 +60,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             if (experimentCamera != null) experimentCamera.rect = new Rect(0f, 0f, 1f, 1f);
             bathTemperatureLabel = GameObject.Find("Bath Temperature")?.GetComponent<TextMesh>();
             UpdateBathTemperatureLabel();
+            EnsureSceneBathVapor();
 
             items.AddRange(FindObjectsByType<ChemicalKineticsItem>(FindObjectsSortMode.None));
             foreach (var item in items)
@@ -76,6 +77,91 @@ namespace Adilisha.Sim.ChemicalKinetics
                 status = "This scene has no clickable apparatus. Stop Play Mode and run Adilisha > Scenes > Build Chemical Kinetics Lab.";
                 Debug.LogError($"[ChemicalKinetics] {status}", this);
             }
+        }
+
+        void EnsureSceneBathVapor()
+        {
+            var bath = GameObject.Find("Water Bath");
+            if (bath == null) return;
+
+            var vaporObject = bath.transform.Find("Bath Vapor");
+            if (vaporObject != null && vaporObject.GetComponent<ParticleSystem>() != null) return;
+
+            Material vaporMaterial = null;
+            foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
+            {
+                if (material.name != "Liquid Clear") continue;
+                vaporMaterial = material;
+                break;
+            }
+
+            if (vaporMaterial == null)
+            {
+                Debug.LogError("[ChemicalKinetics] Could not find the Liquid Clear material for the water-bath vapor.", this);
+                return;
+            }
+
+            EnsureBathVapor(bath.transform, vaporMaterial);
+        }
+
+        public static void EnsureBathVapor(Transform bath, Material vaporMaterial)
+        {
+            var vaporObject = bath.Find("Bath Vapor")?.gameObject;
+            if (vaporObject != null && vaporObject.GetComponent<ParticleSystem>() != null) return;
+            if (vaporObject == null)
+            {
+                vaporObject = new GameObject("Bath Vapor");
+                vaporObject.transform.SetParent(bath, false);
+            }
+
+            var vapor = vaporObject.GetComponent<ParticleSystem>();
+            if (vapor == null) vapor = vaporObject.AddComponent<ParticleSystem>();
+            var main = vapor.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.018f, 0.032f);
+            main.startColor = Color.white;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.gravityModifier = 0f;
+            main.maxParticles = 24;
+
+            var emission = vapor.emission;
+            emission.rateOverTime = 7f;
+
+            var shape = vapor.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.21f, 0.002f, 0.13f);
+            shape.position = new Vector3(0f, 0.106f, 0f);
+
+            var velocity = vapor.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.Local;
+            velocity.x = new ParticleSystem.MinMaxCurve(-0.012f, 0.012f);
+            velocity.y = new ParticleSystem.MinMaxCurve(0.045f, 0.085f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-0.012f, 0.012f);
+
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(Color.white, 0f),
+                    new GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0.75f, 0f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            var colorOverLifetime = vapor.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            colorOverLifetime.color = new ParticleSystem.MinMaxGradient(gradient);
+
+            var renderer = vaporObject.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.sharedMaterial = vaporMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         void OnDestroy()
