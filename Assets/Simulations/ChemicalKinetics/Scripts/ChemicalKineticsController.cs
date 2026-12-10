@@ -39,6 +39,7 @@ namespace Adilisha.Sim.ChemicalKinetics
         ChemicalKineticsItem waterBath;
         ChemicalKineticsItem thermometer;
         ChemicalKineticsItem dragging;
+        Transform draggingBottleCap;
         ChemicalKineticsItem pendingActionSource;
         ChemicalKineticsItem selectedItem;
         Collider draggingCollider;
@@ -47,6 +48,8 @@ namespace Adilisha.Sim.ChemicalKinetics
         bool dragMovementStarted;
         Reagent measuredReagent;
         float measuredVolumeMl;
+        float draggingTiltDegrees;
+        LineRenderer pourStream;
         string selectedDescription = "Click an apparatus to see what it is for and how it is used.";
         string status = "Measure 50 mL sodium thiosulphate and 5 mL dilute acid into separate containers.";
         string lastResult = string.Empty;
@@ -65,6 +68,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             bathTemperatureLabel = GameObject.Find("Bath Temperature")?.GetComponent<TextMesh>();
             UpdateBathTemperatureLabel();
             EnsureSceneBathVapor();
+            InitializePourStream();
 
             items.AddRange(FindObjectsByType<ChemicalKineticsItem>(FindObjectsSortMode.None));
             foreach (var item in items)
@@ -173,7 +177,27 @@ namespace Adilisha.Sim.ChemicalKinetics
         void OnDestroy()
         {
             if (beaker != null) beaker.CrossDisappeared -= RecordTrial;
+            if (pourStream != null && pourStream.material != null) Destroy(pourStream.material);
             Time.timeScale = 1f;
+        }
+
+        void InitializePourStream()
+        {
+            pourStream = gameObject.AddComponent<LineRenderer>();
+            pourStream.positionCount = 2;
+            pourStream.startWidth = 0.004f;
+            pourStream.endWidth = 0.002f;
+            pourStream.useWorldSpace = true;
+            pourStream.numCapVertices = 4;
+            pourStream.startColor = new Color(0.45f, 0.82f, 1f, 0.85f);
+            pourStream.endColor = new Color(0.45f, 0.82f, 1f, 0.55f);
+            foreach (var material in Resources.FindObjectsOfTypeAll<Material>())
+            {
+                if (material.name != "Liquid Blue") continue;
+                pourStream.sharedMaterial = material;
+                break;
+            }
+            pourStream.enabled = false;
         }
 
         void Update()
@@ -211,6 +235,10 @@ namespace Adilisha.Sim.ChemicalKinetics
             SelectItem(dragging);
             dragStartPointer = pointer;
             dragMovementStarted = false;
+            draggingTiltDegrees = 0f;
+            draggingBottleCap = IsReagentBottle(dragging)
+                ? dragging.transform.Find("Ribbed Bottle Cap Assembly")
+                : null;
             dragPlane = new Plane(Vector3.up, dragging.transform.position);
         }
 
@@ -265,7 +293,49 @@ namespace Adilisha.Sim.ChemicalKinetics
                 if (draggingCollider != null) draggingCollider.enabled = false;
             }
 
+            var mouse = Mouse.current;
+            if (IsReagentBottle(dragging) && mouse != null)
+            {
+                float scroll = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scroll) > 0.01f)
+                {
+                    draggingTiltDegrees = Mathf.Clamp(draggingTiltDegrees - scroll * 0.12f, -120f, 120f);
+                    dragging.transform.rotation = dragging.startRotation *
+                        Quaternion.Euler(0f, 0f, draggingTiltDegrees);
+                    if (draggingBottleCap != null)
+                        draggingBottleCap.gameObject.SetActive(Mathf.Abs(draggingTiltDegrees) < 55f);
+                }
+            }
+
             MoveDraggedItem(pointer);
+            UpdatePourStream(pointer);
+        }
+
+        static bool IsReagentBottle(ChemicalKineticsItem item)
+        {
+            return item.equipment == ChemicalKineticsEquipment.ThiosulphateBottle ||
+                item.equipment == ChemicalKineticsEquipment.AcidBottle;
+        }
+
+        void UpdatePourStream(Vector2 pointer)
+        {
+            if (!IsReagentBottle(dragging) || Mathf.Abs(draggingTiltDegrees) < 55f)
+            {
+                pourStream.enabled = false;
+                return;
+            }
+
+            var target = FindDropTarget(pointer, dragging);
+            if (target == null || target.equipment != ChemicalKineticsEquipment.MeasuringCylinder ||
+                !TryGetReagent(dragging.equipment, out _, out float dose) || target.maxVolumeMl < dose)
+            {
+                pourStream.enabled = false;
+                return;
+            }
+
+            pourStream.SetPosition(0, dragging.transform.TransformPoint(new Vector3(0f, 0.136f, 0f)));
+            pourStream.SetPosition(1, target.transform.TransformPoint(new Vector3(0f, 0.19f, 0f)));
+            pourStream.enabled = true;
         }
 
         void MoveDraggedItem(Vector2 pointer)
@@ -290,25 +360,32 @@ namespace Adilisha.Sim.ChemicalKinetics
 
             MoveDraggedItem(pointer);
             if (draggingCollider != null) draggingCollider.enabled = true;
+            var target = FindDropTarget(pointer, source);
             dragging = null;
             draggingCollider = null;
             dragMovementStarted = false;
             pendingActionSource = null;
-
-            var target = FindDropTarget(pointer, source);
+            pourStream.enabled = false;
             if (target == null || source == target)
             {
+                RestoreBottlePose(source);
                 return;
             }
+
+            if (IsReagentBottle(source) && target.equipment == ChemicalKineticsEquipment.MeasuringCylinder &&
+                Mathf.Abs(draggingTiltDegrees) < 55f)
+            {
+                status = "Tilt the bottle with the mouse wheel until the liquid stream reaches the cylinder.";
+                RestoreBottlePose(source);
+                return;
+            }
+
             HandleDrop(source, target);
-            if (source.equipment == ChemicalKineticsEquipment.ThiosulphateBottle ||
-                source.equipment == ChemicalKineticsEquipment.AcidBottle ||
-                source.equipment == ChemicalKineticsEquipment.WaterBottle ||
+            if (IsReagentBottle(source) || source.equipment == ChemicalKineticsEquipment.WaterBottle ||
                 source.equipment == ChemicalKineticsEquipment.Pipette ||
                 source.equipment == ChemicalKineticsEquipment.Thermometer)
             {
-                source.transform.position = source.startPosition;
-                source.transform.rotation = source.startRotation;
+                RestoreBottlePose(source);
             }
             else if (source.equipment == ChemicalKineticsEquipment.MeasuringCylinder &&
                      (target.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker ||
@@ -324,6 +401,17 @@ namespace Adilisha.Sim.ChemicalKinetics
                 source.transform.position = source.startPosition;
                 source.transform.rotation = source.startRotation;
             }
+        }
+
+        void RestoreBottlePose(ChemicalKineticsItem item)
+        {
+            if (!IsReagentBottle(item)) return;
+            item.transform.position = item.startPosition;
+            item.transform.rotation = item.startRotation;
+            if (draggingBottleCap != null)
+                draggingBottleCap.gameObject.SetActive(true);
+            draggingBottleCap = null;
+            draggingTiltDegrees = 0f;
         }
 
         void HandleClick(ChemicalKineticsItem item)
@@ -781,7 +869,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             GUI.Label(new Rect(24f, 80f, infoPanel.width - 24f, 68f),
                 selectedDescription, apparatusDescriptionStyle);
             GUI.Label(new Rect(12f, 164f, Mathf.Min(1050f, Screen.width - 24f), 40f),
-                $"{status}   |   Use Quick actions; clicking or dragging apparatus also works  |  R reset  |  C copy  |  Esc return",
+                $"{status}   |   Hold and move a bottle, scroll to tilt and pour  |  Quick actions available  |  R reset  |  C copy  |  Esc return",
                 statusStyle);
             GUI.Label(new Rect(12f, 210f, 130f, 26f), "Bath setpoint:", statusStyle);
             int[] temperatures = { 30, 40, 50, 60 };

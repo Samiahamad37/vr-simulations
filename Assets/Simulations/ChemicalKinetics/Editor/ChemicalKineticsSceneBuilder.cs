@@ -325,13 +325,14 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
                 }, 40, "Amber Glass");
             Part(PrimitiveType.Cylinder, "Bottle Contents", bottle, new Vector3(0f, 0.04f, 0f),
                 new Vector3(0.052f, 0.039f, 0.052f), liquid);
-            Part(PrimitiveType.Cylinder, "Ribbed Bottle Cap", bottle, new Vector3(0f, 0.143f, 0f),
+            var cap = Group("Ribbed Bottle Cap Assembly", bottle, new Vector3(0f, 0.143f, 0f));
+            Part(PrimitiveType.Cylinder, "Ribbed Bottle Cap", cap, Vector3.zero,
                 new Vector3(0.032f, 0.009f, 0.032f), "Black Plastic");
             for (int rib = 0; rib < 12; rib++)
             {
                 float angle = rib * Mathf.PI * 2f / 12f;
-                Part(PrimitiveType.Cube, $"Bottle Cap Grip {rib + 1}", bottle,
-                    new Vector3(Mathf.Cos(angle) * 0.015f, 0.143f, Mathf.Sin(angle) * 0.015f),
+                Part(PrimitiveType.Cube, $"Bottle Cap Grip {rib + 1}", cap,
+                    new Vector3(Mathf.Cos(angle) * 0.015f, 0f, Mathf.Sin(angle) * 0.015f),
                     new Vector3(0.002f, 0.014f, 0.004f), "White Metal")
                     .transform.localRotation = Quaternion.Euler(0f, -angle * Mathf.Rad2Deg, 0f);
             }
