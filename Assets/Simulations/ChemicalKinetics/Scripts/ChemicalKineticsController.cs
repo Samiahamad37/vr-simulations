@@ -35,7 +35,11 @@ namespace Adilisha.Sim.ChemicalKinetics
         ChemicalKineticsItem crossTile;
         ChemicalKineticsItem sodiumSolution;
         ChemicalKineticsItem acidSolution;
+        ChemicalKineticsItem measuredCylinder;
+        ChemicalKineticsItem waterBath;
+        ChemicalKineticsItem thermometer;
         ChemicalKineticsItem dragging;
+        ChemicalKineticsItem pendingActionSource;
         ChemicalKineticsItem selectedItem;
         Collider draggingCollider;
         Plane dragPlane;
@@ -70,6 +74,8 @@ namespace Adilisha.Sim.ChemicalKinetics
                 if (item.equipment == ChemicalKineticsEquipment.CrossTile) crossTile = item;
                 if (item.equipment == ChemicalKineticsEquipment.SodiumSolutionBeaker) sodiumSolution = item;
                 if (item.equipment == ChemicalKineticsEquipment.AcidSolutionBeaker) acidSolution = item;
+                if (item.equipment == ChemicalKineticsEquipment.WaterBath) waterBath = item;
+                if (item.equipment == ChemicalKineticsEquipment.Thermometer) thermometer = item;
             }
 
             if (items.Count == 0)
@@ -214,7 +220,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             return new Rect(0f, 0f, Mathf.Min(900f, Screen.width), 32f).Contains(guiPointer) ||
                 new Rect(12f, 38f, Mathf.Min(620f, Screen.width - 24f), 118f).Contains(guiPointer) ||
                 new Rect(12f, 160f, Mathf.Min(1050f, Screen.width - 24f), 42f).Contains(guiPointer) ||
-                new Rect(12f, 205f, 420f, 72f).Contains(guiPointer);
+                new Rect(12f, 205f, 700f, 140f).Contains(guiPointer);
         }
 
         void UpdateBathTemperatureLabel()
@@ -278,6 +284,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 dragging = null;
                 dragMovementStarted = false;
+                HandleClick(source);
                 return;
             }
 
@@ -286,6 +293,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             dragging = null;
             draggingCollider = null;
             dragMovementStarted = false;
+            pendingActionSource = null;
 
             var target = FindDropTarget(pointer, source);
             if (target == null || source == target)
@@ -315,6 +323,47 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 source.transform.position = source.startPosition;
                 source.transform.rotation = source.startRotation;
+            }
+        }
+
+        void HandleClick(ChemicalKineticsItem item)
+        {
+            if (pendingActionSource == item)
+            {
+                status = $"Selected {item.displayName}. Click the destination apparatus.";
+                return;
+            }
+
+            if (pendingActionSource == null)
+            {
+                SelectItem(item);
+                if (!CanStartClickAction(item.equipment)) return;
+                pendingActionSource = item;
+                status = $"Selected {item.displayName}. Click the destination apparatus.";
+                return;
+            }
+
+            var source = pendingActionSource;
+            pendingActionSource = null;
+            SelectItem(item);
+            HandleDrop(source, item);
+        }
+
+        static bool CanStartClickAction(ChemicalKineticsEquipment equipment)
+        {
+            switch (equipment)
+            {
+                case ChemicalKineticsEquipment.ThiosulphateBottle:
+                case ChemicalKineticsEquipment.AcidBottle:
+                case ChemicalKineticsEquipment.MeasuringCylinder:
+                case ChemicalKineticsEquipment.ReactionBeaker:
+                case ChemicalKineticsEquipment.CrossTile:
+                case ChemicalKineticsEquipment.Thermometer:
+                case ChemicalKineticsEquipment.SodiumSolutionBeaker:
+                case ChemicalKineticsEquipment.AcidSolutionBeaker:
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -355,6 +404,7 @@ namespace Adilisha.Sim.ChemicalKinetics
                 }
                 measuredReagent = reagent;
                 measuredVolumeMl = dose;
+                measuredCylinder = target;
                 target.measuredVolumeMl = dose;
                 target.SetLiquidHeight(dose, target.maxVolumeMl);
                 string destination = reagent == Reagent.Thiosulphate
@@ -460,6 +510,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             string added = $"{measuredVolumeMl:0} mL {ReagentName(measuredReagent)}";
             measuredReagent = Reagent.None;
             measuredVolumeMl = 0f;
+            measuredCylinder = null;
             cylinder.measuredVolumeMl = 0f;
             cylinder.SetLiquidHeight(0f, cylinder.maxVolumeMl);
             status = $"Added {added}. Place this container in the water bath at {bathTemperatureC:0} °C.";
@@ -646,6 +697,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             dragging = null;
             draggingCollider = null;
             dragMovementStarted = false;
+            pendingActionSource = null;
 
             if (beaker != null)
             {
@@ -659,6 +711,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             hasSwirled = false;
             measuredReagent = Reagent.None;
             measuredVolumeMl = 0f;
+            measuredCylinder = null;
             foreach (var item in items)
             {
                 if (item == null) continue;
@@ -714,18 +767,6 @@ namespace Adilisha.Sim.ChemicalKinetics
             }
 
             Rect infoPanel = new Rect(12f, 38f, Mathf.Min(620f, Screen.width - 24f), 118f);
-            Event currentEvent = Event.current;
-            if (currentEvent.type == EventType.MouseDown && currentEvent.button == 0)
-            {
-                Vector2 guiPointer = currentEvent.mousePosition;
-                Vector2 screenPointer = new Vector2(guiPointer.x, Screen.height - guiPointer.y);
-                if (!IsHudPointer(screenPointer))
-                {
-                    var item = FindItemAt(screenPointer);
-                    if (item != null) SelectItem(item);
-                }
-            }
-
             GUI.Label(new Rect(12f, 10f, Mathf.Min(900f, Screen.width - 24f), 24f),
                 "Adilisha STEM Lab  |  Chemical kinetics: disappearing cross", hintStyle);
             Color previousGuiColor = GUI.color;
@@ -740,7 +781,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             GUI.Label(new Rect(24f, 80f, infoPanel.width - 24f, 68f),
                 selectedDescription, apparatusDescriptionStyle);
             GUI.Label(new Rect(12f, 164f, Mathf.Min(1050f, Screen.width - 24f), 40f),
-                $"{status}   |   Drag with left mouse  |  R reset  |  C copy  |  Esc return",
+                $"{status}   |   Use Quick actions; clicking or dragging apparatus also works  |  R reset  |  C copy  |  Esc return",
                 statusStyle);
             GUI.Label(new Rect(12f, 210f, 130f, 26f), "Bath setpoint:", statusStyle);
             int[] temperatures = { 30, 40, 50, 60 };
@@ -763,8 +804,9 @@ namespace Adilisha.Sim.ChemicalKinetics
                     }
                 }
             }
+            DrawQuickActions();
             if (beaker != null && beaker.IsRunning && !hasSwirled &&
-                GUI.Button(new Rect(12f, 244f, 150f, 30f), "Swirl flask once"))
+                GUI.Button(new Rect(12f, 316f, 170f, 30f), "Swirl flask once"))
             {
                 hasSwirled = true;
                 StartCoroutine(SwirlReactionFlask());
@@ -772,6 +814,102 @@ namespace Adilisha.Sim.ChemicalKinetics
             if (!string.IsNullOrEmpty(lastResult))
                 GUI.Label(new Rect(12f, Screen.height - 32f, Mathf.Min(900f, Screen.width - 24f), 24f),
                     lastResult, statusStyle);
+        }
+
+        void DrawQuickActions()
+        {
+            GUI.Label(new Rect(12f, 242f, 180f, 24f), "Quick actions", hintStyle);
+            int actionIndex = 0;
+
+            if (measuredReagent != Reagent.None)
+            {
+                var target = measuredReagent == Reagent.Thiosulphate ? sodiumSolution : acidSolution;
+                AddQuickActionButton("Pour measured dose", measuredCylinder, target, ref actionIndex);
+                return;
+            }
+
+            if (sodiumSolution == null || sodiumSolution.measuredVolumeMl <= 0f)
+            {
+                AddQuickActionButton("Measure sodium (50 mL)",
+                    FindItem(ChemicalKineticsEquipment.ThiosulphateBottle), FindMeasuringCylinder(50f),
+                    ref actionIndex);
+                return;
+            }
+
+            if (acidSolution == null || acidSolution.measuredVolumeMl <= 0f)
+            {
+                AddQuickActionButton("Measure acid (5 mL)",
+                    FindItem(ChemicalKineticsEquipment.AcidBottle), FindMeasuringCylinder(5f),
+                    ref actionIndex);
+                return;
+            }
+
+            if (beaker != null && beaker.thiosulphateVolume > 0f)
+            {
+                AddSolutionQuickAction(acidSolution, "acid", ref actionIndex);
+                if (acidSolution.temperatureConfirmed)
+                    AddQuickActionButton("Add acid and start", acidSolution,
+                        FindItem(ChemicalKineticsEquipment.ReactionBeaker), ref actionIndex);
+                return;
+            }
+
+            AddSolutionQuickAction(sodiumSolution, "sodium", ref actionIndex);
+            AddSolutionQuickAction(acidSolution, "acid", ref actionIndex);
+            if (sodiumSolution.temperatureConfirmed && acidSolution.temperatureConfirmed)
+                AddQuickActionButton("Add sodium to flask", sodiumSolution,
+                    FindItem(ChemicalKineticsEquipment.ReactionBeaker), ref actionIndex);
+        }
+
+        void AddSolutionQuickAction(ChemicalKineticsItem solution, string name, ref int actionIndex)
+        {
+            if (solution.measuredVolumeMl <= 0f || solution.isHeating || solution.temperatureConfirmed) return;
+
+            if (Mathf.Approximately(solution.temperatureC, bathTemperatureC))
+                AddQuickActionButton($"Check {name} temperature", thermometer, solution, ref actionIndex);
+            else
+                AddQuickActionButton($"Heat {name} in bath", solution, waterBath, ref actionIndex);
+        }
+
+        void AddQuickActionButton(string label, ChemicalKineticsItem source, ChemicalKineticsItem target,
+            ref int actionIndex)
+        {
+            float buttonWidth = Mathf.Min(220f, (Screen.width - 36f) / 3f);
+            int column = actionIndex % 3;
+            int row = actionIndex / 3;
+            var rect = new Rect(12f + column * (buttonWidth + 6f), 266f + row * 34f, buttonWidth, 30f);
+            actionIndex++;
+            if (!GUI.Button(rect, label)) return;
+
+            if (source == null || target == null)
+            {
+                status = $"Could not find the apparatus for: {label}. Rebuild the Chemical Kinetics scene.";
+                return;
+            }
+
+            SelectItem(source);
+            HandleDrop(source, target);
+        }
+
+        ChemicalKineticsItem FindMeasuringCylinder(float volumeMl)
+        {
+            ChemicalKineticsItem bestFit = null;
+            foreach (var item in items)
+            {
+                if (item.equipment != ChemicalKineticsEquipment.MeasuringCylinder ||
+                    item.maxVolumeMl < volumeMl)
+                    continue;
+
+                if (bestFit == null || item.maxVolumeMl < bestFit.maxVolumeMl)
+                    bestFit = item;
+            }
+            return bestFit;
+        }
+
+        ChemicalKineticsItem FindItem(ChemicalKineticsEquipment equipment)
+        {
+            foreach (var item in items)
+                if (item.equipment == equipment) return item;
+            return null;
         }
 
         IEnumerator SwirlReactionFlask()
