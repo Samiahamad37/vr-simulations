@@ -782,10 +782,14 @@ namespace Adilisha.Sim.ChemicalKinetics
         void ResetPractical()
         {
             if (draggingCollider != null) draggingCollider.enabled = true;
+            if (draggingBottleCap != null) draggingBottleCap.gameObject.SetActive(true);
+            draggingBottleCap = null;
             dragging = null;
             draggingCollider = null;
             dragMovementStarted = false;
+            draggingTiltDegrees = 0f;
             pendingActionSource = null;
+            if (pourStream != null) pourStream.enabled = false;
 
             if (beaker != null)
             {
