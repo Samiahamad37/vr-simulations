@@ -84,6 +84,7 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
             LoadMaterial("Cabinet Wood");
             LoadMaterial("White Metal");
             LoadMaterial("Brushed Steel");
+            LoadMaterial("Green Sign");
             LoadMaterial("Black Plastic");
             LoadMaterial("Red Paint");
             LoadMaterial("Label Paper");
@@ -400,19 +401,29 @@ namespace Adilisha.Sim.ChemicalKinetics.Editor
         static void BuildStopwatch(Transform bench, Vector3 position)
         {
             var watch = Group("Stopwatch", bench, position);
-            Part(PrimitiveType.Cube, "Stopwatch Body", watch, new Vector3(0f, 0.0275f, 0f),
-                new Vector3(0.11f, 0.055f, 0.018f), "Black Plastic");
-            Part(PrimitiveType.Cube, "Stopwatch Screen", watch, new Vector3(0f, 0.03f, -0.010f),
-                new Vector3(0.09f, 0.026f, 0.002f), "Screen");
-            var display = Label("Stopwatch Display", watch, new Vector3(0f, 0.03f, -0.012f),
-                "00:00.0", 0.0011f, Color.black);
+            Part(PrimitiveType.Cube, "Stopwatch Body", watch, new Vector3(0f, 0.04f, 0f),
+                new Vector3(0.20f, 0.08f, 0.026f), "Black Plastic");
+            Part(PrimitiveType.Cube, "Stopwatch Screen", watch, new Vector3(0f, 0.044f, -0.014f),
+                new Vector3(0.17f, 0.045f, 0.003f), "Screen");
+            var display = Label("Stopwatch Display", watch, new Vector3(0f, 0.044f, -0.016f),
+                "00:00.0", 0.002f, Color.black);
             display.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            Part(PrimitiveType.Cylinder, "Stopwatch Start Button", watch, new Vector3(-0.025f, 0.062f, 0f),
-                new Vector3(0.014f, 0.006f, 0.014f), "Plinth");
-            Part(PrimitiveType.Cylinder, "Stopwatch Reset Button", watch, new Vector3(0.025f, 0.062f, 0f),
-                new Vector3(0.014f, 0.006f, 0.014f), "Plinth");
-            AddItem(watch, ChemicalKineticsEquipment.Stopwatch, new Vector3(0f, 0.03f, 0f),
-                new Vector3(0.12f, 0.09f, 0.05f));
+            Part(PrimitiveType.Cylinder, "Stopwatch Start Button Rim", watch, new Vector3(-0.055f, 0.087f, 0f),
+                new Vector3(0.068f, 0.005f, 0.068f), "White Metal");
+            Part(PrimitiveType.Cylinder, "Stopwatch Start Button", watch, new Vector3(-0.055f, 0.091f, 0f),
+                new Vector3(0.056f, 0.002f, 0.056f), "Green Sign");
+            Part(PrimitiveType.Cylinder, "Stopwatch Stop Button Rim", watch, new Vector3(0.055f, 0.087f, 0f),
+                new Vector3(0.068f, 0.005f, 0.068f), "White Metal");
+            Part(PrimitiveType.Cylinder, "Stopwatch Stop Button", watch, new Vector3(0.055f, 0.091f, 0f),
+                new Vector3(0.056f, 0.002f, 0.056f), "Red Paint");
+            var startLabel = Label("Stopwatch Start Label", watch, new Vector3(-0.055f, 0.094f, 0f),
+                "START", 0.0045f, Color.white);
+            startLabel.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            var stopLabel = Label("Stopwatch Stop Label", watch, new Vector3(0.055f, 0.094f, 0f),
+                "STOP", 0.0045f, Color.white);
+            stopLabel.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            AddItem(watch, ChemicalKineticsEquipment.Stopwatch, new Vector3(0f, 0.035f, 0f),
+                new Vector3(0.22f, 0.13f, 0.07f));
         }
 
         static Transform BuildConicalFlask(Transform bench, string name, Vector3 position)
