@@ -60,6 +60,9 @@ namespace Adilisha.Sim.ChemicalKinetics
         TextMesh bathTemperatureLabel;
         float bathTemperatureC = 30f;
         bool hasSwirled;
+        float stopwatchElapsed;
+        bool stopwatchRunning;
+        bool stopwatchStarted;
 
         void Start()
         {
@@ -204,10 +207,13 @@ namespace Adilisha.Sim.ChemicalKinetics
         {
             UpdateSolutionHeating();
 
-            if (timerDisplay != null && beaker != null)
+            if (stopwatchRunning)
+                stopwatchElapsed += Time.deltaTime;
+
+            if (timerDisplay != null)
             {
-                int minutes = Mathf.FloorToInt(beaker.Elapsed / 60f);
-                float seconds = beaker.Elapsed - minutes * 60f;
+                int minutes = Mathf.FloorToInt(stopwatchElapsed / 60f);
+                float seconds = stopwatchElapsed - minutes * 60f;
                 timerDisplay.text = $"{minutes:00}:{seconds:00.0}";
             }
 
@@ -228,7 +234,7 @@ namespace Adilisha.Sim.ChemicalKinetics
 
         void BeginDrag(Vector2 pointer)
         {
-            if (IsHudPointer(pointer)) return;
+            if (TryHandleStopwatchButton(pointer) || IsHudPointer(pointer)) return;
             dragging = FindItemAt(pointer);
             if (dragging == null) return;
 
@@ -240,6 +246,43 @@ namespace Adilisha.Sim.ChemicalKinetics
                 ? dragging.transform.Find("Ribbed Bottle Cap Assembly")
                 : null;
             dragPlane = new Plane(Vector3.up, dragging.transform.position);
+        }
+
+        bool TryHandleStopwatchButton(Vector2 pointer)
+        {
+            if (experimentCamera == null) return false;
+
+            var ray = experimentCamera.ScreenPointToRay(pointer);
+            var hits = Physics.RaycastAll(ray, Mathf.Infinity, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                string hitName = hit.collider.gameObject.name;
+                if (hitName == "Stopwatch Start Button")
+                {
+                    pendingActionSource = null;
+                    stopwatchRunning = true;
+                    stopwatchStarted = true;
+                    status = "Stopwatch started. Click STOP when the cross disappears.";
+                    return true;
+                }
+
+                if (hitName == "Stopwatch Stop Button")
+                {
+                    pendingActionSource = null;
+                    stopwatchRunning = false;
+                    status = stopwatchStarted
+                        ? $"Stopwatch stopped at {stopwatchElapsed:0.0} s."
+                        : "Press START before stopping the stopwatch.";
+                    return true;
+                }
+
+                var item = hit.collider.GetComponentInParent<ChemicalKineticsItem>();
+                if (item != null && item.equipment != ChemicalKineticsEquipment.Stopwatch) return false;
+            }
+
+            return false;
         }
 
         bool IsHudPointer(Vector2 screenPointer)
@@ -725,7 +768,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             solution.temperatureConfirmed = false;
             hasSwirled = false;
             if (beaker.StartReaction())
-                status = "Acid added. Timer started; gently swirl the flask once now.";
+                status = "Acid added. Click START, swirl once, then click STOP when the cross disappears.";
         }
 
         bool IsCrossUnderFlask()
@@ -765,6 +808,7 @@ namespace Adilisha.Sim.ChemicalKinetics
 
         void RecordTrial(float time)
         {
+            float recordedTime = stopwatchStarted ? stopwatchElapsed : time;
             var trial = new Trial
             {
                 number = trials.Count + 1,
@@ -772,10 +816,10 @@ namespace Adilisha.Sim.ChemicalKinetics
                 acid = beaker.acidVolume,
                 temperature = beaker.temperatureC,
                 concentration = beaker.concentrationAfterDilution,
-                time = time
+                time = recordedTime
             };
             trials.Add(trial);
-            lastResult = $"Trial {trial.number}: cross disappeared in {time:0.0} s at {trial.temperature:0} °C.";
+            lastResult = $"Trial {trial.number}: cross disappeared in {recordedTime:0.0} s at {trial.temperature:0} °C.";
             status = lastResult;
         }
 
@@ -800,6 +844,9 @@ namespace Adilisha.Sim.ChemicalKinetics
                 beaker.ResetReaction();
             }
 
+            stopwatchElapsed = 0f;
+            stopwatchRunning = false;
+            stopwatchStarted = false;
             hasSwirled = false;
             measuredReagent = Reagent.None;
             measuredVolumeMl = 0f;
@@ -940,7 +987,7 @@ namespace Adilisha.Sim.ChemicalKinetics
             {
                 AddSolutionQuickAction(acidSolution, "acid", ref actionIndex);
                 if (acidSolution.temperatureConfirmed)
-                    AddQuickActionButton("Add acid and start", acidSolution,
+                    AddQuickActionButton("Add acid", acidSolution,
                         FindItem(ChemicalKineticsEquipment.ReactionBeaker), ref actionIndex);
                 return;
             }
@@ -1046,7 +1093,7 @@ namespace Adilisha.Sim.ChemicalKinetics
                 case ChemicalKineticsEquipment.Thermometer:
                     return "Check both solutions separately and confirm they reached the same setpoint.";
                 case ChemicalKineticsEquipment.Stopwatch:
-                    return "Displays elapsed reaction time; timing begins when hydrochloric acid is added.";
+                    return "Click START to begin timing and STOP to freeze the elapsed time.";
                 case ChemicalKineticsEquipment.Pipette:
                     return "Not used in this fixed-volume temperature procedure.";
                 case ChemicalKineticsEquipment.ConicalFlask:
